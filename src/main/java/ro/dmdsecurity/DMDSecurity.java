@@ -195,7 +195,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
         UUID id=p.getUniqueId();
         if(command.getName().equalsIgnoreCase("register")) {
             if(authenticated.contains(id)){tell(p,"already-authenticated");return true;}
-            if(getConfig().getBoolean("settings.premium-bypass.enabled",true) && id.version()==4){tell(p,"premium-no-auth");return true;}
+            if(authBypass(p)){tell(p,"premium-no-auth");return true;}
             if(args.length!=2){tell(p,"usage-register");return true;}
             if(accountExists(id)){tell(p,"already-registered");return true;}
             int min=getConfig().getInt("settings.password.min-length",6),max=getConfig().getInt("settings.password.max-length",64);
