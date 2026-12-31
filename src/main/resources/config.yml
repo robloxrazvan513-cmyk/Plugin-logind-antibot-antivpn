@@ -36,7 +36,7 @@ settings:
       antibot: "dmdsecurity.bypass.antibot"
       antivpn: "dmdsecurity.bypass.antivpn"
 messages:
-  welcome: "&b&lHunter Network &8» &fBine ai venit pe server, &b{player}&f!"
+  welcome: "&b&lHunter Network Security &8» &fBine ai venit pe server, &b{player}&f!"
   prefix: "&8[&bDMD&3SECURITY&8] "
   registered: "&aCont creat cu succes! Te-ai autentificat. Bine ai venit!"
   logged-in: "&aAutentificare reușită. Bine ai venit!"
@@ -50,7 +50,7 @@ messages:
   usage-register: "&eUtilizare: /register <parola> <confirmare>"
   usage-login: "&eUtilizare: /login <parola>"
   auth-required: "&cTrebuie să te autentifici înainte să continui: /register <parola> <confirmare> sau /login <parola>."
-  login-prompt: "&b&lDMD SECURITY &8» &fPentru prima conectare folosește &a/register <parola> <confirmare>&f. Dacă ai deja cont, folosește &e/login <parola>&f."
+  login-prompt: "&b&lHunter Network Security &8» &fPentru prima conectare folosește &a/register <parola> <confirmare>&f. Dacă ai deja cont, folosește &e/login <parola>&f."
   wait: "&eAșteaptă verificarea de securitate..."
   vpn-blocked: "&cConexiunea VPN/proxy/hosting nu este permisă."
   api-failed: "&cVerificarea IP nu a putut fi efectuată."
