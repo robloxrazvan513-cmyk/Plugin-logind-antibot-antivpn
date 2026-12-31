@@ -1,5 +1,5 @@
 settings:
-  language: en
+  language: ro
   premium-bypass:
     enabled: true # Skip /login and /register for Mojang-authenticated UUIDs
   password:
@@ -37,8 +37,10 @@ settings:
       antivpn: "dmdsecurity.bypass.antivpn"
 messages:
   prefix: "&8[&bDMD&3SECURITY&8] "
-  registered: "&aCont creat! Te-ai autentificat."
+  registered: "&aCont creat cu succes! Te-ai autentificat. Bine ai venit!"
   logged-in: "&aAutentificare reușită. Bine ai venit!"
+  already-authenticated: "&eEști deja autentificat."
+  premium-no-auth: "&aCont Premium verificat. Nu ai nevoie de parolă."
   already-registered: "&eAi deja cont. Folosește &b/login <parola>&e."
   not-registered: "&cNu ai cont. Folosește &b/register <parola> <confirmare>&c."
   wrong-password: "&cParolă incorectă. Încercări rămase: &e{remaining}"
@@ -46,7 +48,8 @@ messages:
   password-length: "&cParola trebuie să aibă între {min} și {max} caractere."
   usage-register: "&eUtilizare: /register <parola> <confirmare>"
   usage-login: "&eUtilizare: /login <parola>"
-  auth-required: "&cTrebuie să te autentifici: /login sau /register."
+  auth-required: "&cTrebuie să te autentifici înainte să continui: /register <parola> <confirmare> sau /login <parola>."
+  login-prompt: "&b&lDMD SECURITY &8» &fPentru prima conectare folosește &a/register <parola> <confirmare>&f. Dacă ai deja cont, folosește &e/login <parola>&f."
   wait: "&eAșteaptă verificarea de securitate..."
   vpn-blocked: "&cConexiunea VPN/proxy/hosting nu este permisă."
   api-failed: "&cVerificarea IP nu a putut fi efectuată."
