@@ -1,0 +1,28 @@
+name: DMDSecurity
+version: 1.0.0
+main: ro.dmdsecurity.DMDSecurity
+api-version: '1.21'
+author: DMD Team
+description: Premium authentication, anti-bot and anti-proxy protection.
+commands:
+  register:
+    description: Create your protected account.
+    usage: /register <password> <confirm-password>
+    aliases: [reg]
+  login:
+    description: Authenticate to the server.
+    usage: /login <password>
+    aliases: [l]
+  dmdsecurity:
+    description: DMD Security administration.
+    usage: /dmdsecurity reload
+    permission: dmdsecurity.admin
+permissions:
+  dmdsecurity.admin:
+    default: op
+  dmdsecurity.bypass.auth:
+    default: false
+  dmdsecurity.bypass.antibot:
+    default: false
+  dmdsecurity.bypass.antivpn:
+    default: false
