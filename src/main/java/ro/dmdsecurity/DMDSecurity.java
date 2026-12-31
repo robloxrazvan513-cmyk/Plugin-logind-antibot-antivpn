@@ -109,7 +109,13 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
     }
     private boolean authBypass(Player p){return hasBypass(p,"auth");}
     @EventHandler(priority=EventPriority.HIGHEST) public void onJoin(PlayerJoinEvent e) {
-        Player p=e.getPlayer(); if(authBypass(p)){authenticated.add(p.getUniqueId());return;}
+        Player p=e.getPlayer();
+        // Premium UUIDs are authenticated by Mojang when the server/proxy uses secure online-mode forwarding.
+        if(authBypass(p) || (getConfig().getBoolean("settings.premium-bypass.enabled",true) && p.getUniqueId().version()==4)){
+            authenticated.add(p.getUniqueId());
+            cancelTimer(p.getUniqueId());
+            return;
+        }
         authenticated.remove(p.getUniqueId());
         p.sendTitle(color("&b&lDMD &3&lSECURITY"),color("&7Autentifică-te cu /login sau /register"),10,60,10);
         long seconds=getConfig().getLong("settings.login.timeout-seconds",60);
@@ -130,6 +136,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
         if(!(sender instanceof Player p))return true;
         UUID id=p.getUniqueId();
         if(command.getName().equalsIgnoreCase("register")) {
+            if(getConfig().getBoolean("settings.premium-bypass.enabled",true) && id.version()==4){tell(p,"premium-no-auth");return true;}
             if(args.length!=2){tell(p,"usage-register");return true;}
             if(accountExists(id)){tell(p,"already-registered");return true;}
             int min=getConfig().getInt("settings.password.min-length",6),max=getConfig().getInt("settings.password.max-length",64);
@@ -143,6 +150,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
             return true;
         }
         if(command.getName().equalsIgnoreCase("login")) {
+            if(getConfig().getBoolean("settings.premium-bypass.enabled",true) && id.version()==4){tell(p,"premium-no-auth");return true;}
             if(args.length!=1){tell(p,"usage-login");return true;}
             if(!accountExists(id)){tell(p,"not-registered");return true;}
             if(verify(id,args[0])){authenticated.add(id);attempts.remove(id);cancelTimer(id);tell(p,"logged-in");}
