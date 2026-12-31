@@ -28,7 +28,6 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
     private final Set<UUID> checking = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Integer> attempts = new ConcurrentHashMap<>();
     private final Map<UUID,Long> movementReminderCooldown = new ConcurrentHashMap<>();
-    private final Map<String,Deque<Long>> connections = new ConcurrentHashMap<>();
     private final Map<String,Long> registrationCooldown = new ConcurrentHashMap<>();
     private final Map<String,CacheEntry> vpnCache = new ConcurrentHashMap<>();
     private final Map<UUID,BukkitTask> loginTimers = new ConcurrentHashMap<>();
@@ -37,10 +36,15 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
     @Override public void onEnable() {
         saveDefaultConfig();
         try {
-            Class.forName("org.sqlite.JDBC");
-            db = DriverManager.getConnection("jdbc:sqlite:" + getDataFolder().toPath().resolve("accounts.db"));
-            try (Statement s = db.createStatement()) {
-                s.executeUpdate("CREATE TABLE IF NOT EXISTS accounts (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, ip TEXT NOT NULL, created INTEGER NOT NULL)");
+            if (getConfig().getBoolean("storage.mysql.enabled", false)) {
+                Class.forName("com.mysql.cj.jdbc.Driver");
+                db = DriverManager.getConnection(getConfig().getString("storage.mysql.url"), getConfig().getString("storage.mysql.username"), getConfig().getString("storage.mysql.password"));
+            } else {
+                Class.forName("org.sqlite.JDBC");
+                db = DriverManager.getConnection("jdbc:sqlite:" + getDataFolder().toPath().resolve("accounts.db"));
+            }
+            try (Statement st = db.createStatement()) {
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS accounts (uuid VARCHAR(36) PRIMARY KEY, name VARCHAR(16) NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, ip VARCHAR(64) NOT NULL, created BIGINT NOT NULL)");
             }
         } catch (Exception e) { getLogger().severe("Database startup failed: " + e.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(getConfig().getLong("settings.antivpn.timeout-millis",2500))).followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -48,7 +52,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
         Objects.requireNonNull(getCommand("register")).setExecutor(this);
         Objects.requireNonNull(getCommand("login")).setExecutor(this);
         Objects.requireNonNull(getCommand("dmdsecurity")).setExecutor(this);
-        getLogger().info("DMD Security enabled. Authentication, anti-bot and anti-proxy protection loaded.");
+        getLogger().info("Hunter Network Security enabled. Account, IP intelligence and admin security loaded.");
     }
     @Override public void onDisable() {
         loginTimers.values().forEach(BukkitTask::cancel);
@@ -160,11 +164,11 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
             int min=getConfig().getInt("settings.password.min-length",6),max=getConfig().getInt("settings.password.max-length",64);
             if(args[0].length()<min||args[0].length()>max){p.sendMessage(color(msg("password-length").replace("{min}",String.valueOf(min)).replace("{max}",String.valueOf(max))));return true;}
             if(!args[0].equals(args[1])){tell(p,"password-mismatch");return true;}
-            String address=ip(p);long now=System.currentTimeMillis(),cooldown=getConfig().getLong("settings.antibot.registration-cooldown-seconds",20)*1000L;
+            String address=ip(p);long now=System.currentTimeMillis(),cooldown=getConfig().getLong("settings.account.registration-cooldown-seconds",20)*1000L;
             Long last=registrationCooldown.get(address);if(last!=null&&now-last<cooldown){tell(p,"rate-limited");return true;}
-            if(getConfig().getBoolean("settings.antibot.enabled",true)&&!hasBypass(p,"antibot")&&accountsForIp(address)>=getConfig().getInt("settings.antibot.max-accounts-per-ip",3)){tell(p,"accounts-limit");return true;}
+            if(accountsForIp(address)>=getConfig().getInt("settings.account.max-accounts-per-ip",3)&&!hasBypass(p,"account")){tell(p,"accounts-limit");return true;}
             registrationCooldown.put(address,now);
-            if(register(p,args[0])){authenticated.add(id);cancelTimer(id);tell(p,"registered");}else p.kickPlayer("Account registration failed. Please contact an administrator.");
+            if(register(p,args[0])){authenticated.add(id);cancelTimer(id);tell(p,"registered");audit("REGISTER_SUCCESS",p.getName(),address);notifyStaff("Cont nou creat: "+p.getName()+" ("+address+")");}else {audit("REGISTER_FAILURE",p.getName(),address);p.kickPlayer("Account registration failed. Please contact an administrator.");}
             return true;
         }
         if(command.getName().equalsIgnoreCase("login")) {
@@ -172,8 +176,8 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
             if(getConfig().getBoolean("settings.premium-bypass.enabled",true) && id.version()==4){tell(p,"premium-no-auth");return true;}
             if(args.length!=1){tell(p,"usage-login");return true;}
             if(!accountExists(id)){tell(p,"not-registered");return true;}
-            if(verify(id,args[0])){authenticated.add(id);attempts.remove(id);cancelTimer(id);tell(p,"logged-in");}
-            else {int count=attempts.merge(id,1,Integer::sum),max=getConfig().getInt("settings.login.max-attempts",5);if(count>=max){long sec=getConfig().getLong("settings.login.temporary-kick-seconds",60);p.kickPlayer(color(msg("kick-attempts").replace("{seconds}",String.valueOf(sec))));}else p.sendMessage(color(msg("wrong-password").replace("{remaining}",String.valueOf(max-count))));}
+            if(verify(id,args[0])){authenticated.add(id);attempts.remove(id);cancelTimer(id);tell(p,"logged-in");audit("LOGIN_SUCCESS",p.getName(),ip(p));}
+            else {int count=attempts.merge(id,1,Integer::sum),max=getConfig().getInt("settings.login.max-attempts",5);audit("LOGIN_FAILURE",p.getName(),ip(p));if(count>=max){long sec=getConfig().getLong("settings.login.temporary-kick-seconds",300);notifyStaff("Posibil brute-force: "+p.getName()+" ("+ip(p)+"), "+count+" încercări.");p.kickPlayer(color(msg("kick-attempts").replace("{seconds}",String.valueOf(sec))));}else p.sendMessage(color(msg("wrong-password").replace("{remaining}",String.valueOf(max-count))));}
             return true;
         }
         return false;
@@ -181,35 +185,41 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
     private void cancelTimer(UUID id){BukkitTask t=loginTimers.remove(id);if(t!=null)t.cancel();}
 
     @EventHandler(priority=EventPriority.LOWEST) public void onPreLogin(AsyncPlayerPreLoginEvent e) {
-        String address=e.getAddress().getHostAddress(),name=e.getName();
-        if(getConfig().getBoolean("settings.antibot.enabled",true)) {
-            String regex=getConfig().getString("settings.antibot.name-regex","^[A-Za-z0-9_]{3,16}$");
-            if(getConfig().getBoolean("settings.antibot.kick-suspicious-names",true)&&!Pattern.matches(regex,name)){e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,color(msg("suspicious-name")));return;}
-            if(!isIpBypassed(address,"antibot")) {
-                Deque<Long> q=connections.computeIfAbsent(address,k->new ConcurrentLinkedDeque<>());long now=System.currentTimeMillis(),window=getConfig().getLong("settings.antibot.connection-window-seconds",30)*1000L;
-                synchronized(q){while(!q.isEmpty()&&now-q.peekFirst()>window)q.pollFirst();q.addLast(now);if(q.size()>getConfig().getInt("settings.antibot.max-connections-per-ip",5)){if(getConfig().getBoolean("settings.antibot.kick-connection-flood",true))e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,color(msg("rate-limited")));return;}}
-            }
-        }
-        if(!getConfig().getBoolean("settings.antivpn.enabled",true)||isIpBypassed(address,"antivpn"))return;
-        CacheEntry cached=vpnCache.get(address);boolean blocked;
-        if(cached!=null&&cached.expires>System.currentTimeMillis())blocked=cached.blocked;
+        String address=e.getAddress().getHostAddress();
+        if(!getConfig().getBoolean("settings.ip-intelligence.enabled",true)||isIpBypassed(address,"ip-intelligence"))return;
+        CacheEntry cached=vpnCache.get(address); boolean blocked;
+        if(cached!=null&&cached.expires>System.currentTimeMillis()) blocked=cached.blocked;
         else {
             try {
-                String endpoint=getConfig().getString("settings.antivpn.endpoint","").replace("{ip}",URLEncoder.encode(address,StandardCharsets.UTF_8));
-                HttpRequest request=HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofMillis(getConfig().getLong("settings.antivpn.timeout-millis",2500))).GET().build();
+                String endpoint=getConfig().getString("settings.ip-intelligence.endpoint","").replace("{ip}",URLEncoder.encode(address,StandardCharsets.UTF_8));
+                HttpRequest request=HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofMillis(getConfig().getLong("settings.ip-intelligence.timeout-millis",3000))).GET().build();
                 String body=http.send(request,HttpResponse.BodyHandlers.ofString()).body();
-                boolean ok=body.contains("\"status\":\"success\"");
-                boolean proxy=getConfig().getBoolean("settings.antivpn.block-proxy",true)&&body.matches("(?s).*\\\"proxy\\\"\\s*:\\s*true.*");
-                boolean hosting=getConfig().getBoolean("settings.antivpn.block-hosting",true)&&body.matches("(?s).*\\\"hosting\\\"\\s*:\\s*true.*");
+                boolean ok=body.contains("\\\"status\\\":\\\"success\\\"");
+                boolean proxy=getConfig().getBoolean("settings.ip-intelligence.block-proxy",true)&&body.matches("(?s).*\\\"proxy\\\"\\s*:\\s*true.*");
+                boolean hosting=getConfig().getBoolean("settings.ip-intelligence.block-hosting",true)&&body.matches("(?s).*\\\"hosting\\\"\\s*:\\s*true.*");
                 blocked=ok&&(proxy||hosting);
-                vpnCache.put(address,new CacheEntry(blocked,System.currentTimeMillis()+getConfig().getLong("settings.antivpn.cache-seconds",900)*1000L));
+                vpnCache.put(address,new CacheEntry(blocked,System.currentTimeMillis()+getConfig().getLong("settings.ip-intelligence.cache-seconds",1800)*1000L));
             } catch(Exception ex) {
-                boolean failClosed=getConfig().getString("settings.antivpn.fail-mode","open").equalsIgnoreCase("closed");
+                audit("IP_LOOKUP_ERROR",e.getName(),address);
+                boolean failClosed=getConfig().getString("settings.ip-intelligence.fail-mode","open").equalsIgnoreCase("closed");
                 if(failClosed)e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,color(msg("api-failed")));
                 return;
             }
         }
-        if(blocked)e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,color(msg("vpn-blocked")));
+        if(blocked){audit("IP_BLOCKED",e.getName(),address);e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,color(msg("vpn-blocked")));}
+    }
+    private void audit(String action,String player,String address) {
+        if(!getConfig().getBoolean("settings.admin-security.audit-log",true))return;
+        try {
+            java.nio.file.Files.createDirectories(getDataFolder().toPath());
+            String line=java.time.Instant.now()+" | "+action+" | "+player+" | "+address+System.lineSeparator();
+            java.nio.file.Files.writeString(getDataFolder().toPath().resolve("security.log"),line,StandardCharsets.UTF_8,java.nio.file.StandardOpenOption.CREATE,java.nio.file.StandardOpenOption.APPEND);
+        } catch(Exception ex){getLogger().warning("Could not write security audit log: "+ex.getMessage());}
+    }
+    private void notifyStaff(String message) {
+        if(!getConfig().getBoolean("settings.admin-security.staff-alerts",true))return;
+        String formatted=color("&8[&bHunter Security&8] &f"+message);
+        for(Player staff:Bukkit.getOnlinePlayers())if(staff.hasPermission("dmdsecurity.alerts"))staff.sendMessage(formatted);
     }
     private boolean isIpBypassed(String address,String type){return getConfig().getStringList("settings.bypass.ips").stream().anyMatch(c->cidrContains(c,address));}
     private record CacheEntry(boolean blocked,long expires){}
