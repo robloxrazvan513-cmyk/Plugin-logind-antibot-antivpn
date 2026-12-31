@@ -136,6 +136,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
         if(!(sender instanceof Player p))return true;
         UUID id=p.getUniqueId();
         if(command.getName().equalsIgnoreCase("register")) {
+            if(authenticated.contains(id)){tell(p,"already-authenticated");return true;}
             if(getConfig().getBoolean("settings.premium-bypass.enabled",true) && id.version()==4){tell(p,"premium-no-auth");return true;}
             if(args.length!=2){tell(p,"usage-register");return true;}
             if(accountExists(id)){tell(p,"already-registered");return true;}
@@ -150,6 +151,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
             return true;
         }
         if(command.getName().equalsIgnoreCase("login")) {
+            if(authenticated.contains(id)){tell(p,"already-authenticated");return true;}
             if(getConfig().getBoolean("settings.premium-bypass.enabled",true) && id.version()==4){tell(p,"premium-no-auth");return true;}
             if(args.length!=1){tell(p,"usage-login");return true;}
             if(!accountExists(id)){tell(p,"not-registered");return true;}
