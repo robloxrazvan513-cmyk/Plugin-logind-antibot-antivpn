@@ -51,6 +51,8 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
         Objects.requireNonNull(getCommand("register")).setExecutor(this);
         Objects.requireNonNull(getCommand("login")).setExecutor(this);
         Objects.requireNonNull(getCommand("dmdsecurity")).setExecutor(this);
+        Objects.requireNonNull(getCommand("rpc")).setExecutor(this);
+        Objects.requireNonNull(getCommand("changepassword")).setExecutor(this);
         getLogger().info("Hunter Network Security enabled. Account, IP intelligence and admin security loaded.");
     }
     @Override public void onDisable() {
@@ -116,14 +118,14 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
         Player p=e.getPlayer();
         p.sendMessage(color(getConfig().getString("messages.welcome", "&b&lHunter Network &8» &fBine ai venit pe server, &b{player}&f!").replace("{player}", p.getName())));
         // Premium UUIDs are authenticated by Mojang when the server/proxy uses secure online-mode forwarding.
-        if(authBypass(p) || (getConfig().getBoolean("settings.premium-bypass.enabled",true) && p.getUniqueId().version()==4)){
+        if(authBypass(p)){
             authenticated.add(p.getUniqueId());
             cancelTimer(p.getUniqueId());
             return;
         }
         authenticated.remove(p.getUniqueId());
         tell(p,"login-prompt");
-        p.sendTitle(color("&b&lDMD &3&lSECURITY"),color("&7Autentifică-te cu /login sau /register"),10,60,10);
+        p.sendTitle(color("&b&lHunter Network"),color("&f/register <parola> <confirmare> &7| &f/login <parola>"),10,60,10);
         long seconds=getConfig().getLong("settings.login.timeout-seconds",60);
         loginTimers.put(p.getUniqueId(),Bukkit.getScheduler().runTaskLater(this,()->{if(p.isOnline()&&!authenticated.contains(p.getUniqueId()))p.kickPlayer(msg("login-timeout"));},seconds*20L));
     }
@@ -152,6 +154,42 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST) public void onInventory(InventoryClickEvent e){if(e.getWhoClicked() instanceof Player p&&!authenticated.contains(p.getUniqueId())&&!authBypass(p))e.setCancelled(true);}
 
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args) {
+
+        if(command.getName().equalsIgnoreCase("rpc")){
+            if(!sender.hasPermission("dmdsecurity.reset")){tell(sender,"no-permission");return true;}
+            if(args.length!=1){sender.sendMessage(color("&cUtilizare: /rpc <numele-jucatorului>"));return true;}
+            String targetName=args[0];
+            try(PreparedStatement ps=db.prepareStatement("DELETE FROM accounts WHERE LOWER(name)=LOWER(?)")){
+                ps.setString(1,targetName);int deleted=ps.executeUpdate();
+                if(deleted>0){
+                    sender.sendMessage(color("&aContul lui &e"+targetName+" &aa fost resetat. La următoarea intrare va folosi /register."));
+                    for(Player online:Bukkit.getOnlinePlayers())if(online.getName().equalsIgnoreCase(targetName)){
+                        authenticated.remove(online.getUniqueId());cancelTimer(online.getUniqueId());
+                        online.kickPlayer(color("&eContul tău a fost resetat de staff. Intră din nou și folosește /register."));
+                    }
+                    audit("PASSWORD_RESET",sender.getName(),targetName);notifyStaff("Resetare cont: "+targetName+" de "+sender.getName());
+                }else sender.sendMessage(color("&cNu există cont pentru "+targetName+"."));
+            }catch(SQLException ex){sender.sendMessage(color("&cEroare la resetare. Verifică consola."));getLogger().warning("Password reset failed: "+ex.getMessage());}
+            return true;
+        }
+        if(command.getName().equalsIgnoreCase("changepassword")){
+            if(!(sender instanceof Player p))return true;
+            if(!authenticated.contains(p.getUniqueId())){tell(p,"auth-required");return true;}
+            if(args.length!=2){p.sendMessage(color("&c/changepassword <parola-veche> <parola-nouă>"));return true;}
+            if(!verify(p.getUniqueId(),args[0])){p.sendMessage(color("&cParola veche este incorectă."));return true;}
+            int min=getConfig().getInt("settings.password.min-length",8),max=getConfig().getInt("settings.password.max-length",64);
+            if(args[1].length()<min||args[1].length()>max){p.sendMessage(color("&cParola nouă trebuie să aibă între "+min+" și "+max+" caractere."));return true;}
+            try{
+                byte[] salt=new byte[16];new SecureRandom().nextBytes(salt);
+                int iterations=getConfig().getInt("settings.password.iterations",310000);
+                String hash=Base64.getEncoder().encodeToString(derive(args[1],salt,iterations));
+                try(PreparedStatement ps=db.prepareStatement("UPDATE accounts SET salt=?,hash=?,iterations=?,name=? WHERE uuid=?")){
+                    ps.setString(1,Base64.getEncoder().encodeToString(salt));ps.setString(2,hash);ps.setInt(3,iterations);ps.setString(4,p.getName());ps.setString(5,p.getUniqueId().toString());ps.executeUpdate();
+                }
+                p.sendMessage(color("&aParola a fost schimbată cu succes."));audit("PASSWORD_CHANGED",p.getName(),ip(p));
+            }catch(Exception ex){p.sendMessage(color("&cNu am putut schimba parola. Contactează staff-ul."));getLogger().warning("Password change failed: "+ex.getMessage());}
+            return true;
+        }
         if(command.getName().equalsIgnoreCase("dmdsecurity")){if(!sender.hasPermission("dmdsecurity.admin")){tell(sender,"no-permission");return true;}if(args.length==1&&args[0].equalsIgnoreCase("reload")){reloadConfig();tell(sender,"reloaded");}else sender.sendMessage(color("&bDMD Security &7» &f/dmdsecurity reload"));return true;}
         if(!(sender instanceof Player p))return true;
         UUID id=p.getUniqueId();
