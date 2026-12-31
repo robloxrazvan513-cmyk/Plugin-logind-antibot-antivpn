@@ -42,8 +42,8 @@ settings:
       ip-intelligence: "dmdsecurity.bypass.ip"
 
 messages:
-  welcome: "&b&lHunter Network Security &8» &fBine ai venit pe server, &b{player}&f!"
-  prefix: "&8[&bHunter&3Security&8] "
+  welcome: "&b&lHunter Network &8» &fBine ai venit, &b{player}&f!"
+  prefix: "&8[&bHunter Network&8] "
   registered: "&aCont creat cu succes! Te-ai autentificat. Bine ai venit!"
   logged-in: "&aAutentificare reușită. Bine ai venit!"
   already-authenticated: "&eEști deja autentificat."
@@ -56,7 +56,7 @@ messages:
   usage-register: "&eUtilizare: /register <parola> <confirmare>"
   usage-login: "&eUtilizare: /login <parola>"
   auth-required: "&cTrebuie să te autentifici înainte să continui: /register <parola> <confirmare> sau /login <parola>."
-  login-prompt: "&b&lHunter Network Security &8» &fFolosește /register sau /login pentru a continua."
+  login-prompt: "&b&lHunter Network &8» &fBine ai venit! Folosește /register <parola> <confirmare> sau /login <parola>."
   vpn-blocked: "&cConexiunea VPN/proxy/hosting nu este permisă."
   api-failed: "&cVerificarea IP nu a putut fi efectuată."
   rate-limited: "&cAșteaptă înainte să încerci din nou."
