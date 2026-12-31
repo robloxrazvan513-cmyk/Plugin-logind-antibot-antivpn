@@ -36,6 +36,7 @@ settings:
       antibot: "dmdsecurity.bypass.antibot"
       antivpn: "dmdsecurity.bypass.antivpn"
 messages:
+  welcome: "&b&lHunter Network &8» &fBine ai venit pe server, &b{player}&f!"
   prefix: "&8[&bDMD&3SECURITY&8] "
   registered: "&aCont creat cu succes! Te-ai autentificat. Bine ai venit!"
   logged-in: "&aAutentificare reușită. Bine ai venit!"
