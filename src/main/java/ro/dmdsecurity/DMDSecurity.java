@@ -27,6 +27,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
     private final Set<UUID> authenticated = ConcurrentHashMap.newKeySet();
     private final Set<UUID> checking = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Integer> attempts = new ConcurrentHashMap<>();
+    private final Map<UUID,Long> movementReminderCooldown = new ConcurrentHashMap<>();
     private final Map<String,Deque<Long>> connections = new ConcurrentHashMap<>();
     private final Map<String,Long> registrationCooldown = new ConcurrentHashMap<>();
     private final Map<String,CacheEntry> vpnCache = new ConcurrentHashMap<>();
@@ -123,8 +124,22 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
         long seconds=getConfig().getLong("settings.login.timeout-seconds",60);
         loginTimers.put(p.getUniqueId(),Bukkit.getScheduler().runTaskLater(this,()->{if(p.isOnline()&&!authenticated.contains(p.getUniqueId()))p.kickPlayer(msg("login-timeout"));},seconds*20L));
     }
-    @EventHandler public void onQuit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();authenticated.remove(id);checking.remove(id);BukkitTask t=loginTimers.remove(id);if(t!=null)t.cancel();attempts.remove(id);}
-    @EventHandler(priority=EventPriority.HIGHEST) public void onMove(PlayerMoveEvent e){if(!authenticated.contains(e.getPlayer().getUniqueId())&&!authBypass(e.getPlayer())&&e.getTo()!=null&&(e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ()||e.getFrom().getY()!=e.getTo().getY()))e.setTo(e.getFrom());}
+    @EventHandler public void onQuit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();authenticated.remove(id);checking.remove(id);BukkitTask t=loginTimers.remove(id);if(t!=null)t.cancel();attempts.remove(id);movementReminderCooldown.remove(id);}
+    @EventHandler(priority=EventPriority.HIGHEST) public void onMove(PlayerMoveEvent e){
+        Player p=e.getPlayer();
+        if(authenticated.contains(p.getUniqueId())||authBypass(p)||e.getTo()==null)return;
+        boolean moved=e.getFrom().getX()!=e.getTo().getX()||e.getFrom().getZ()!=e.getTo().getZ()||e.getFrom().getY()!=e.getTo().getY();
+        if(!moved)return;
+        e.setTo(e.getFrom());
+        long now=System.currentTimeMillis();
+        Long last=movementReminderCooldown.get(p.getUniqueId());
+        if(last==null||now-last>=3000L){
+            movementReminderCooldown.put(p.getUniqueId(),now);
+            tell(p,"login-prompt");
+            tell(p,"login-prompt");
+            tell(p,"login-prompt");
+        }
+    }
     @EventHandler(priority=EventPriority.HIGHEST) public void onChat(AsyncPlayerChatEvent e){if(!authenticated.contains(e.getPlayer().getUniqueId())&&!authBypass(e.getPlayer())){e.setCancelled(true);e.getPlayer().sendMessage(msg("auth-required"));}}
     @EventHandler(priority=EventPriority.HIGHEST) public void onCommand(PlayerCommandPreprocessEvent e){Player p=e.getPlayer();if(!authenticated.contains(p.getUniqueId())&&!authBypass(p)){String root=e.getMessage().split(" ")[0].toLowerCase(Locale.ROOT);if(!root.equals("/login")&&!root.equals("/l")&&!root.equals("/register")&&!root.equals("/reg")){e.setCancelled(true);tell(p,"auth-required");}}}
     @EventHandler(priority=EventPriority.HIGHEST) public void onBreak(BlockBreakEvent e){if(!authenticated.contains(e.getPlayer().getUniqueId())&&!authBypass(e.getPlayer()))e.setCancelled(true);}
