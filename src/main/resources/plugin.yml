@@ -1,9 +1,9 @@
-name: DMDSecurity
-version: 1.0.0
+name: HunterNetworkSecurity
+version: 2.0.0
 main: ro.dmdsecurity.DMDSecurity
 api-version: '1.21'
-author: DMD Team
-description: Premium authentication, anti-bot and anti-proxy protection.
+author: Hunter Network
+description: Network account security, IP intelligence and admin auditing.
 commands:
   register:
     description: Create your protected account.
@@ -14,15 +14,17 @@ commands:
     usage: /login <password>
     aliases: [l]
   dmdsecurity:
-    description: DMD Security administration.
+    description: Hunter Network Security administration.
     usage: /dmdsecurity reload
     permission: dmdsecurity.admin
 permissions:
   dmdsecurity.admin:
     default: op
+  dmdsecurity.alerts:
+    default: op
   dmdsecurity.bypass.auth:
     default: false
-  dmdsecurity.bypass.antibot:
+  dmdsecurity.bypass.account:
     default: false
-  dmdsecurity.bypass.antivpn:
+  dmdsecurity.bypass.ip:
     default: false
