@@ -6,7 +6,7 @@ Plugin for Purpur/Paper 1.21.4 and Java 21.
 - Account registration and login with PBKDF2-HMAC-SHA256 password hashes.
 - Login attempt limits and login timeout.
 - IP intelligence lookup, configurable cache, proxy/hosting checks and fail-open/fail-closed behavior.
-- Staff permission bypasses, security audit log (`plugins/DMDSecurity/security.log`) and staff alerts.
+- Staff permission bypasses, security audit log (`plugins/HunterNetworkSecurity/security.log`) and staff alerts.
 - Shared account database through MySQL for multiple backend servers.
 
 **Anti-Bot and join-flood protection are intentionally not included.**
