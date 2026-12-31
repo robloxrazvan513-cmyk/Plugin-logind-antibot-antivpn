@@ -128,7 +128,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
         long seconds=getConfig().getLong("settings.login.timeout-seconds",60);
         loginTimers.put(p.getUniqueId(),Bukkit.getScheduler().runTaskLater(this,()->{if(p.isOnline()&&!authenticated.contains(p.getUniqueId()))p.kickPlayer(msg("login-timeout"));},seconds*20L));
     }
-    @EventHandler public void onQuit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();authenticated.remove(id);checking.remove(id);BukkitTask t=loginTimers.remove(id);if(t!=null)t.cancel();attempts.remove(id);movementReminderCooldown.remove(id);}
+    @EventHandler public void onQuit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();authenticated.remove(id);checking.remove(id);BukkitTask t=loginTimers.remove(id);if(t!=null)t.cancel();movementReminderCooldown.remove(id);}
     @EventHandler(priority=EventPriority.HIGHEST) public void onMove(PlayerMoveEvent e){
         Player p=e.getPlayer();
         if(authenticated.contains(p.getUniqueId())||authBypass(p)||e.getTo()==null)return;
@@ -194,7 +194,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
                 String endpoint=getConfig().getString("settings.ip-intelligence.endpoint","").replace("{ip}",URLEncoder.encode(address,StandardCharsets.UTF_8));
                 HttpRequest request=HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofMillis(getConfig().getLong("settings.ip-intelligence.timeout-millis",3000))).GET().build();
                 String body=http.send(request,HttpResponse.BodyHandlers.ofString()).body();
-                boolean ok=body.contains("\\\"status\\\":\\\"success\\\"");
+                boolean ok=body.contains("\"status\":\"success\"");
                 boolean proxy=getConfig().getBoolean("settings.ip-intelligence.block-proxy",true)&&body.matches("(?s).*\\\"proxy\\\"\\s*:\\s*true.*");
                 boolean hosting=getConfig().getBoolean("settings.ip-intelligence.block-hosting",true)&&body.matches("(?s).*\\\"hosting\\\"\\s*:\\s*true.*");
                 blocked=ok&&(proxy||hosting);
