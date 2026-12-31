@@ -20,7 +20,6 @@ import java.sql.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.regex.Pattern;
 
 public final class DMDSecurity extends JavaPlugin implements Listener {
     private Connection db;
@@ -47,7 +46,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS accounts (uuid VARCHAR(36) PRIMARY KEY, name VARCHAR(16) NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, ip VARCHAR(64) NOT NULL, created BIGINT NOT NULL)");
             }
         } catch (Exception e) { getLogger().severe("Database startup failed: " + e.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
-        http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(getConfig().getLong("settings.antivpn.timeout-millis",2500))).followRedirects(HttpClient.Redirect.NORMAL).build();
+        http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(getConfig().getLong("settings.ip-intelligence.timeout-millis",3000))).followRedirects(HttpClient.Redirect.NORMAL).build();
         Bukkit.getPluginManager().registerEvents(this,this);
         Objects.requireNonNull(getCommand("register")).setExecutor(this);
         Objects.requireNonNull(getCommand("login")).setExecutor(this);
