@@ -1,0 +1,57 @@
+settings:
+  language: en
+  password:
+    min-length: 6
+    max-length: 64
+    iterations: 210000
+  login:
+    max-attempts: 5
+    temporary-kick-seconds: 60
+    timeout-seconds: 60
+  antibot:
+    enabled: true
+    connection-window-seconds: 30
+    max-connections-per-ip: 5
+    registration-cooldown-seconds: 20
+    max-accounts-per-ip: 3
+    kick-suspicious-names: true
+    kick-connection-flood: true
+    name-regex: "^[A-Za-z0-9_]{3,16}$"
+  antivpn:
+    enabled: true
+    endpoint: "http://ip-api.com/json/{ip}?fields=status,message,proxy,hosting"
+    timeout-millis: 2500
+    cache-seconds: 900
+    fail-mode: open # open = allow if API fails; closed = reject
+    block-proxy: true
+    block-hosting: true
+  bypass:
+    uuids: []
+    names: []
+    ips: []
+    permissions:
+      auth: "dmdsecurity.bypass.auth"
+      antibot: "dmdsecurity.bypass.antibot"
+      antivpn: "dmdsecurity.bypass.antivpn"
+messages:
+  prefix: "&8[&bDMD&3SECURITY&8] "
+  registered: "&aCont creat! Te-ai autentificat."
+  logged-in: "&aAutentificare reușită. Bine ai venit!"
+  already-registered: "&eAi deja cont. Folosește &b/login <parola>&e."
+  not-registered: "&cNu ai cont. Folosește &b/register <parola> <confirmare>&c."
+  wrong-password: "&cParolă incorectă. Încercări rămase: &e{remaining}"
+  password-mismatch: "&cParolele nu coincid."
+  password-length: "&cParola trebuie să aibă între {min} și {max} caractere."
+  usage-register: "&eUtilizare: /register <parola> <confirmare>"
+  usage-login: "&eUtilizare: /login <parola>"
+  auth-required: "&cTrebuie să te autentifici: /login sau /register."
+  wait: "&eAșteaptă verificarea de securitate..."
+  vpn-blocked: "&cConexiunea VPN/proxy/hosting nu este permisă."
+  api-failed: "&cVerificarea IP nu a putut fi efectuată."
+  rate-limited: "&cPrea multe conexiuni. Încearcă mai târziu."
+  accounts-limit: "&cA fost atins numărul maxim de conturi pentru IP-ul tău."
+  suspicious-name: "&cNumele tău nu este acceptat."
+  kick-attempts: "&cPrea multe parole greșite. Revino peste {seconds} secunde."
+  login-timeout: "&cTimpul pentru autentificare a expirat."
+  reloaded: "&aConfigurația DMD Security a fost reîncărcată."
+  no-permission: "&cNu ai permisiunea necesară."
