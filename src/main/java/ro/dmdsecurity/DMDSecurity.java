@@ -110,6 +110,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
     private boolean authBypass(Player p){return hasBypass(p,"auth");}
     @EventHandler(priority=EventPriority.HIGHEST) public void onJoin(PlayerJoinEvent e) {
         Player p=e.getPlayer();
+        p.sendMessage(color(getConfig().getString("messages.welcome", "&b&lHunter Network &8» &fBine ai venit pe server, &b{player}&f!").replace("{player}", p.getName())));
         // Premium UUIDs are authenticated by Mojang when the server/proxy uses secure online-mode forwarding.
         if(authBypass(p) || (getConfig().getBoolean("settings.premium-bypass.enabled",true) && p.getUniqueId().version()==4)){
             authenticated.add(p.getUniqueId());
@@ -117,6 +118,7 @@ public final class DMDSecurity extends JavaPlugin implements Listener {
             return;
         }
         authenticated.remove(p.getUniqueId());
+        tell(p,"login-prompt");
         p.sendTitle(color("&b&lDMD &3&lSECURITY"),color("&7Autentifică-te cu /login sau /register"),10,60,10);
         long seconds=getConfig().getLong("settings.login.timeout-seconds",60);
         loginTimers.put(p.getUniqueId(),Bukkit.getScheduler().runTaskLater(this,()->{if(p.isOnline()&&!authenticated.contains(p.getUniqueId()))p.kickPlayer(msg("login-timeout"));},seconds*20L));
