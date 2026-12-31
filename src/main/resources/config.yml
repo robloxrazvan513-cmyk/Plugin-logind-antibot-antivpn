@@ -1,5 +1,7 @@
 settings:
   language: en
+  premium-bypass:
+    enabled: true # Skip /login and /register for Mojang-authenticated UUIDs
   password:
     min-length: 6
     max-length: 64
@@ -55,3 +57,7 @@ messages:
   login-timeout: "&cTimpul pentru autentificare a expirat."
   reloaded: "&aConfigurația DMD Security a fost reîncărcată."
   no-permission: "&cNu ai permisiunea necesară."
+
+# Premium accounts are auto-authenticated only when the server or trusted proxy
+# verifies Mojang sessions. Keep online-mode=true on a direct server, or use
+# Velocity modern forwarding with a secret and block direct backend access.
